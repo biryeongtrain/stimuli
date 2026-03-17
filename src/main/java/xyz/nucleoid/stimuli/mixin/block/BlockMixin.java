@@ -1,61 +1,60 @@
 package xyz.nucleoid.stimuli.mixin.block;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldAccess;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import xyz.nucleoid.stimuli.Stimuli;
-import xyz.nucleoid.stimuli.event.EventResult;
 import xyz.nucleoid.stimuli.event.block.BlockDropItemsEvent;
 
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 @Mixin(Block.class)
 public class BlockMixin {
     @Redirect(
-            method = "dropStacks(Lnet/minecraft/block/BlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/entity/BlockEntity;Lnet/minecraft/entity/Entity;Lnet/minecraft/item/ItemStack;)V",
+            method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;)V",
             at = @At(value = "INVOKE", target = "Ljava/util/List;forEach(Ljava/util/function/Consumer;)V")
     )
     private static void dropStacks(
             List<ItemStack> stacks,
             Consumer<ItemStack> action,
-            BlockState state, World world, BlockPos pos, BlockEntity blockEntity, Entity entity, ItemStack stack
+            BlockState state, Level world, BlockPos pos, BlockEntity blockEntity, Entity entity, ItemStack stack
     ) {
         handleDropStacks(stacks, action, state, world, pos, entity);
     }
 
 
     @Redirect(
-            method = "dropStacks(Lnet/minecraft/block/BlockState;Lnet/minecraft/world/WorldAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/entity/BlockEntity;)V",
+            method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;)V",
             at = @At(value = "INVOKE", target = "Ljava/util/List;forEach(Ljava/util/function/Consumer;)V")
     )
-    private static void dropStacks(List<ItemStack> stacks, Consumer<ItemStack> action, BlockState state, WorldAccess world, BlockPos pos) {
-        handleDropStacks(stacks, action, state, (World) world, pos, null);
+    private static void dropStacks(List<ItemStack> stacks, Consumer<ItemStack> action, BlockState state, LevelAccessor world, BlockPos pos) {
+        handleDropStacks(stacks, action, state, (Level) world, pos, null);
     }
 
     @Redirect(
-            method = "dropStacks(Lnet/minecraft/block/BlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)V",
+            method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
             at = @At(value = "INVOKE", target = "Ljava/util/List;forEach(Ljava/util/function/Consumer;)V")
     )
-    private static void dropStacks(List<ItemStack> stacks, Consumer<ItemStack> action, BlockState state, World world, BlockPos pos) {
+    private static void dropStacks(List<ItemStack> stacks, Consumer<ItemStack> action, BlockState state, Level world, BlockPos pos) {
         handleDropStacks(stacks, action, state, world, pos, null);
     }
 
     @Unique
     private static void handleDropStacks(List<ItemStack> stacks,
                                          Consumer<ItemStack> action,
-                                         BlockState state, World world, BlockPos pos, Entity entity) {
-        if (!(world instanceof ServerWorld)) {
+                                         BlockState state, Level world, BlockPos pos, Entity entity) {
+        if (!(world instanceof ServerLevel)) {
             stacks.forEach(action);
             return;
         }
@@ -64,7 +63,7 @@ public class BlockMixin {
 
         try (var invokers = entity != null ? events.forEntityAt(entity, pos) : events.at(world, pos)) {
             var result = invokers.get(BlockDropItemsEvent.EVENT)
-                    .onDropItems(entity, (ServerWorld) world, pos, state, stacks);
+                    .onDropItems(entity, (ServerLevel) world, pos, state, stacks);
 
             var newStacks = result.dropStacks();
             newStacks.forEach(action);

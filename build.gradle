@@ -1,12 +1,12 @@
 plugins {
-  id 'fabric-loom' version "${loom_version}"
+  id 'net.fabricmc.fabric-loom' version "${loom_version}"
   id 'maven-publish'
 }
 
-sourceCompatibility = JavaVersion.VERSION_21
-targetCompatibility = JavaVersion.VERSION_21
 
-archivesBaseName = project.archives_base_name
+base {
+  archivesName = project.archives_base_name
+}
 version = project.mod_version + "+" + project.minecraft_version
 group = project.maven_group
 
@@ -40,11 +40,9 @@ repositories {
 
 dependencies {
   minecraft "com.mojang:minecraft:${project.minecraft_version}"
-  mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-  modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+  implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-  modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-
+  implementation"net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
   testmodImplementation sourceSets.main.output
 }
 
@@ -71,12 +69,11 @@ jar {
 publishing {
   publications {
     mavenJava(MavenPublication) {
-      artifact(remapJar) {
-        builtBy remapJar
-      }
-      artifact(sourcesJar) {
-        builtBy remapSourcesJar
-      }
+      groupId = project.maven_group
+      artifactId = project.base.archivesName
+      version = project.version
+
+      from components.java
     }
   }
 
